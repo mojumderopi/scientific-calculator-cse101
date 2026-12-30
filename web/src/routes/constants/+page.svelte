@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { calc, decimalLatex } from '#lib/calc.svelte.ts';
 	import { constants } from '#lib/constants.ts';
+	import { inApp } from '#lib/tools.ts';
 	import ToolPage from '#lib/ToolPage.svelte';
 
 	let search = $state('');
@@ -68,8 +69,13 @@
 		<h2>Where the values come from</h2>
 		<p>
 			These are the 2022 CODATA recommended values from the
-			<a class="underline" href="https://physics.nist.gov/cuu/Constants/">NIST reference on constants</a
-			>. Since 2019 the speed of light, the Planck constant, the elementary charge, the Boltzmann
+			{#if inApp}
+				NIST reference on constants (physics.nist.gov/cuu/Constants).
+			{:else}
+				<a class="underline" href="https://physics.nist.gov/cuu/Constants/"
+					>NIST reference on constants</a
+				>.
+			{/if} Since 2019 the speed of light, the Planck constant, the elementary charge, the Boltzmann
 			constant and the Avogadro constant are exact by definition. The others are measured or rounded.
 		</p>
 	{/snippet}

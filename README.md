@@ -1,17 +1,22 @@
 # Scientific Calculator
 
-A scientific calculator engine written in Rust. It gives exact answers where it can (`sin(15)` is `(√6-√2)/4`) and runs natively or in the browser through WebAssembly.
+A scientific calculator in the class of the Casio fx-991, as a website and as a desktop app. It gives exact answers where it can (`sin(15)` is `(√6-√2)/4`), works offline and needs no account. The maths is one Rust engine, `calc-core`, compiled to WebAssembly.
 
 It began as a Python/Tkinter project for CSE101. That version is still in the history, at commit [`297d741`](https://github.com/mojumderopi/scientific-calculator-cse101/tree/297d741).
 
-**Status:** the engine works, with a small test page for the browser. The full calculator interface is not built yet; see [plan.md](plan.md) for the roadmap.
+**Status:** the website and the Windows app build and work. Neither is published yet, and the macOS and Linux apps have not been built or tested. See [plan.md](plan.md) for the roadmap.
 
 ## Features
 
 - **Exact results:** fractions, square roots and multiples of π, each with a 15-digit decimal form
-- **Functions:** `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `log` (base 10), `ln`, `sqrt` or `√`, powers, `!` and `%`
-- **Angles:** degrees, radians and gradians
-- **Casio-style input:** `2pi`, `3sin(30)`, `Ans`, and the variables `A`–`F`, `x` and `y`
+- **Textbook input:** fractions, roots, powers and integrals look as they do on paper, from the keyboard or the keypad, with the answer shown as you type
+- **Equations:** quadratic to quartic, 2 to 4 unknowns, and a numeric solver for anything else in x
+- **Calculus:** definite integrals, derivatives, sums, products and function tables
+- **Matrices, vectors and complex numbers,** with exact entries
+- **Statistics:** summary values, straight-line and parabola regression, and the normal, binomial and Poisson distributions
+- **Base-N, units and constants:** 32-bit binary, octal and hex, unit conversion, and 42 CODATA 2022 constants
+- **Quick bar:** press Ctrl+K and type `5 km to mi` or `x^2-5x+6=0`
+- **Memory and history,** kept on your own device
 - **Clear errors:** `2 3` gives "Missing operator between two numbers"
 
 | Input | Exact | Decimal |
@@ -23,57 +28,81 @@ It began as a Python/Tkinter project for CSE101. That version is still in the hi
 
 As on a Casio fx-991, implied multiplication goes before division, so `6÷2(1+2)` is 1 and `6÷2×(1+2)` is 9.
 
-## Build and test
+## Set up
 
-Install the current stable [Rust](https://rustup.rs) (tested with 1.101). On Windows you also need the Visual Studio C++ build tools. Then run these from the project folder:
+You need:
 
-```bash
-cargo build
-cargo test
-```
+- [Rust](https://rustup.rs) (tested with 1.101). On Windows, also the Visual Studio C++ build tools.
+- [Node.js](https://nodejs.org) 22.17 or newer (tested with 26).
 
-## Run it in the browser
-
-Do this once, to add the WebAssembly target and the tool that connects it to JavaScript. The tool's version must match the one in `calc-core/Cargo.toml`.
+Run this once from the project folder. It adds the WebAssembly target, the tool that connects it to JavaScript, and the web packages. The tool's version must match the one in `calc-core/Cargo.toml`.
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.131 --locked
+cargo install wasm-bindgen-cli --version 0.2.131 --locked --root target/tools
+cd web
+npm install
 ```
 
-Build the engine for the browser, and repeat this after changing any Rust code:
+## Run the website
+
+From the `web` folder:
 
 ```bash
-cargo build -p calc-core --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir wasm-test/pkg target/wasm32-unknown-unknown/release/calc_core.wasm
+npm run engine
+npm run dev
 ```
 
-Serve the test page with any static file server. With Python:
+`npm run engine` compiles the Rust engine for the browser. Repeat it after changing any Rust code. `npm run build` makes the finished site in `web/build`, which any static host can serve.
+
+## Test
 
 ```bash
-python -m http.server 8080 -d wasm-test
+cargo test
 ```
 
-Open <http://localhost:8080>. It should say "Checks: 11 of 11 passed", and you can type your own expressions. Opening `index.html` directly from disk does not work, because browsers block WebAssembly there.
+From the `web` folder, after `npm run engine`:
+
+```bash
+npm run check
+npm test
+```
+
+## Build the desktop app
+
+From the `web` folder:
+
+```bash
+npm run app
+```
+
+The installer appears in `target/release/bundle`. This builds for the system you are on. Linux needs the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux) first.
+
+## Publish
+
+Neither of these has been run yet.
+
+- **Website:** in the repository settings, set Pages > Source to "GitHub Actions". Then start the "Website" workflow from the Actions tab.
+- **Desktop app:** set the new version in `web/package.json`, then push a tag with the same version, such as `v0.1.0`. The "Desktop release" workflow builds installers for Windows, macOS and Linux and puts them in a draft release. Check the draft, then publish it. The website's Download page always links to the newest published release.
+
+The installers are not signed with a paid certificate, so Windows and macOS warn people before the first start.
 
 ## Use it from Rust
 
 ```rust
-use calc_core::{Context, evaluate};
+use calc_core::{Context, evaluate_real};
 
-let value = evaluate("sin(15)", &Context::default())?; // degrees by default
+let value = evaluate_real("sin(15)", &Context::default())?; // degrees by default
 assert_eq!(value.to_exact().as_deref(), Some("(√6-√2)/4"));
 assert_eq!(value.to_decimal(), "0.258819045102521");
 ```
 
 ## Project layout
 
-- `calc-core/src/parser.rs`: turns text into an expression
-- `calc-core/src/value.rs`: exact and decimal arithmetic
-- `calc-core/src/lib.rs`: the public Rust API
-- `calc-core/src/wasm.rs`: the JavaScript API
-- `calc-core/tests/engine.rs`: tests
-- `wasm-test/index.html`: browser test page
+- `calc-core`: the Rust engine. `parser.rs` turns text into an expression, `value.rs` holds exact and decimal arithmetic, `wasm.rs` is the JavaScript API, and each mode has its own file
+- `web`: the website, in SvelteKit. `src/lib` has the calculator and shared parts, `src/routes` has one folder per page
+- `web/src-tauri`: the desktop app, a Tauri window around the same site
+- `.github/workflows`: publishing
 - `plan.md` and `architecture_review.md`: roadmap and design decisions
 
 ## License

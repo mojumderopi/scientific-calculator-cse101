@@ -1,0 +1,56 @@
+# Pushing a tag such as v0.1.0 builds the installers and puts them in a draft
+# release on GitHub. Nobody sees them until the draft is published by hand.
+name: Desktop release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+
+  build:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest # one app for both Intel and Apple silicon
+            args: --target universal-apple-darwin
+          - os: ubuntu-22.04 # an older system, so the app also runs on older ones
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --version 0.2.131 --locked --root target/tools
+      - run: npm ci
+        working-directory: web
+      - run: npm run app -- ${{ matrix.args }}
+        working-directory: web
+      - run: |
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" target/{,*/}release/bundle/*/*.{exe,dmg,deb,AppImage}

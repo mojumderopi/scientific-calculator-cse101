@@ -14,5 +14,6 @@ export default defineConfig({
 			serviceWorker: process.env.TAURI_ENV_PLATFORM ? { register: false } : { register: true }
 		})
 	],
+	envPrefix: ['VITE_', 'TAURI_ENV_'],
 	test: { include: ['src/**/*.test.ts'] }
 });

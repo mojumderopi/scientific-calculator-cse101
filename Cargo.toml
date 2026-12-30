@@ -1,5 +1,7 @@
 [workspace]
-members = ["calc-core"]
+members = ["calc-core", "web/src-tauri"]
+# keeps `cargo test` to the engine; `npm run app` builds the desktop app
+default-members = ["calc-core"]
 resolver = "3"
 
 # a quarter less to download than the default, at the same speed

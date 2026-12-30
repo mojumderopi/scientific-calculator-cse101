@@ -1,3 +1,6 @@
+/** Built as the desktop app, which has no use for a download page or links out of its window. */
+export const inApp = !!import.meta.env.TAURI_ENV_PLATFORM;
+
 /** Every page, in the order of the menu. `group` numbers separate them with a line. */
 export const tools = [
 	{

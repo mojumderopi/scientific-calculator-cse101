@@ -104,5 +104,5 @@ Casio fx-991 calculators primarily need **exact rational/surd arithmetic** + **f
 
 ## 6. Open Decisions
 
-- **Frontend framework:** React vs. Svelte
+- **Frontend framework:** decided, Svelte (SvelteKit)
 - **Target platform priority:** Windows desktop + Web first, then macOS/Linux/Android/iOS

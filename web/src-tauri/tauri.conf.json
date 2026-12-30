@@ -1,0 +1,36 @@
+{
+	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+	"productName": "Scientific Calculator",
+	"version": "../package.json",
+	"identifier": "io.github.mojumderopi.calculator",
+	"build": {
+		"frontendDist": "../build",
+		"devUrl": "http://localhost:5173",
+		"beforeDevCommand": "npm run dev",
+		"beforeBuildCommand": "npm run engine && npm run build"
+	},
+	"app": {
+		"windows": [
+			{
+				"title": "Scientific Calculator",
+				"width": 1100,
+				"height": 780,
+				"minWidth": 360,
+				"minHeight": 560
+			}
+		],
+		"security": {
+			"csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:",
+			"dangerousDisableAssetCspModification": ["style-src"]
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": ["nsis", "app", "dmg", "deb", "appimage"],
+		"publisher": "mojumderopi",
+		"category": "Education",
+		"shortDescription": "Scientific calculator with exact answers, equations, matrices and calculus",
+		"icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+		"macOS": { "signingIdentity": "-" }
+	}
+}

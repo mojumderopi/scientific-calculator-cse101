@@ -5,12 +5,13 @@
 	import { page } from '$app/state';
 	import { angles, calc } from '#lib/calc.svelte.ts';
 	import QuickBar from '#lib/QuickBar.svelte';
-	import { tools } from '#lib/tools.ts';
+	import { inApp, tools } from '#lib/tools.ts';
 	import { onMount } from 'svelte';
 
 	let { children } = $props();
 	let menu = $state(false);
 
+	const links = tools.filter(({ path }) => !inApp || path !== '/download');
 	const tool = $derived(tools.find((tool) => tool.path === page.route.id));
 
 	onMount(() => {
@@ -63,8 +64,8 @@
 	</header>
 
 	<nav class={{ open: menu }} aria-label="Tools">
-		{#each tools as { path, name, group }, i (path)}
-			{#if i > 0 && tools[i - 1].group !== group}<hr />{/if}
+		{#each links as { path, name, group }, i (path)}
+			{#if i > 0 && links[i - 1].group !== group}<hr />{/if}
 			<a
 				href={resolve(path)}
 				class="choice block"
@@ -106,6 +107,8 @@
 		z-index: 10;
 	}
 	main {
+		/* holds the hidden radio buttons, which would stretch the page otherwise */
+		position: relative;
 		grid-area: 2 / 1;
 		min-width: 0;
 		overflow-y: auto;
