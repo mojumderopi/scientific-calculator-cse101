@@ -13,7 +13,9 @@
 	</p>
 	<dl class="results">
 		<dt class="whitespace-nowrap">Windows 10 and 11</dt>
-		<dd><span>The file ending in <b class="whitespace-nowrap">-setup.exe</b></span></dd>
+		<dd><span>The file ending in <b>.exe</b></span></dd>
+		<dt>Android 8 and newer</dt>
+		<dd><span>The file ending in <b>.apk</b></span></dd>
 		<dt>macOS</dt>
 		<dd><span>The file ending in <b>.dmg</b></span></dd>
 		<dt>Linux</dt>
@@ -22,11 +24,12 @@
 		</dd>
 	</dl>
 	{#snippet about()}
-		<h2>If your computer warns you</h2>
+		<h2>If your computer or phone warns you</h2>
 		<p>
 			The app is not signed with a paid certificate yet, so your computer cannot tell who
 			made it. On Windows, choose More info and then Run anyway. On a Mac, open System Settings, go to
-			Privacy &amp; Security and choose Open Anyway. The source code is on the same GitHub page if you
+			Privacy &amp; Security and choose Open Anyway. On Android, allow your browser to install apps when
+			it asks. The source code is on the same GitHub page if you
 			want to check it or build it yourself.
 		</p>
 		<h2>Or install it from the browser</h2>

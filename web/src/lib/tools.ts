@@ -127,6 +127,6 @@ export const tools = [
 		name: 'Download',
 		title: 'Download the calculator',
 		description:
-			'Get the scientific calculator as an app for Windows, macOS and Linux, or install it from your browser.'
+			'Get the scientific calculator as an app for Windows, macOS, Linux and Android, or install it from your browser.'
 	}
 ] as const;

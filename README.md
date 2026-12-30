@@ -1,10 +1,18 @@
 # Scientific Calculator
 
-A scientific calculator in the class of the Casio fx-991, as a website and as a desktop app. It gives exact answers where it can (`sin(15)` is `(√6-√2)/4`), works offline and needs no account. The maths is one Rust engine, `calc-core`, compiled to WebAssembly.
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_PC-1b2a4a?style=for-the-badge)](https://github.com/mojumderopi/scientific-calculator-cse101/releases/latest/download/Scientific-Calculator-Windows.exe)
+[![Download for Android](https://img.shields.io/badge/Download-Android_phone-3f7d4e?style=for-the-badge)](https://github.com/mojumderopi/scientific-calculator-cse101/releases/latest/download/Scientific-Calculator-Android.apk)
+
+- **Windows 10 and 11:** open the file. If Windows warns you, choose More info, then Run anyway.
+- **Android 8 and newer:** open the file and allow your browser to install apps when Android asks.
+
+The warnings appear because the apps are not from a store and have no paid certificate.
+
+A scientific calculator in the class of the Casio fx-991, as a website and as an app for computers and phones. It gives exact answers where it can (`sin(15)` is `(√6-√2)/4`), works offline and needs no account. The maths is one Rust engine, `calc-core`, compiled to WebAssembly.
 
 It began as a Python/Tkinter project for CSE101. That version is still in the history, at commit [`297d741`](https://github.com/mojumderopi/scientific-calculator-cse101/tree/297d741).
 
-**Status:** the website and the Windows app build and work. Neither is published yet, and the macOS and Linux apps have not been built or tested. See [plan.md](plan.md) for the roadmap.
+**Status:** the Windows and Android apps are ready to download. The website works but is not published yet, and the macOS and Linux apps have not been built or tested. See [plan.md](plan.md) for the roadmap.
 
 ## Features
 
@@ -97,16 +105,22 @@ npm run android
 
 The APK appears in `web/src-tauri/gen/android/app/build/outputs/apk/universal/release`. It runs on Android 8 and newer.
 
-It is signed with the debug key of the computer that built it, which is fine for your own phone. An update only installs over an app signed with the same key, so use a release key before giving the app to other people.
+Without a release key, the APK is signed with your computer's debug key, which is fine for your own phone. To use a release key, make one with Java's `keytool` and describe it in `web/src-tauri/gen/android/keystore.properties`, which git ignores:
+
+```properties
+storeFile=C:/path/to/release.p12
+keyAlias=calculator
+password=...
+```
+
+Keep a backup of the key. Android only installs an update that is signed with the same key as the installed app.
 
 ## Publish
 
-Neither of these has been run yet.
+Neither workflow has run yet. Version 0.2.0 was built on a PC and uploaded by hand.
 
 - **Website:** in the repository settings, set Pages > Source to "GitHub Actions". Then start the "Website" workflow from the Actions tab.
-- **Desktop app:** set the new version in `web/package.json`, then push a tag with the same version, such as `v0.1.0`. The "Desktop release" workflow builds installers for Windows, macOS and Linux and puts them in a draft release. Check the draft, then publish it. The website's Download page always links to the newest published release.
-
-The installers are not signed with a paid certificate, so Windows and macOS warn people before the first start.
+- **Desktop app:** set the new version in `web/package.json`, then push a tag with the same version, such as `v0.1.0`. The "Desktop release" workflow builds installers for Windows, macOS and Linux and puts them in a draft release. It does not build the Android app, so add the signed APK to the draft as `Scientific-Calculator-Android.apk`. Check the draft, then publish it. The download buttons always get the newest published release, so keep the file names the same.
 
 ## Use it from Rust
 

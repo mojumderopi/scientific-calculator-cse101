@@ -53,4 +53,8 @@ jobs:
         working-directory: web
       - run: |
           shopt -s nullglob
-          gh release upload "$GITHUB_REF_NAME" target/{,*/}release/bundle/*/*.{exe,dmg,deb,AppImage}
+          # the README links to these names, so they stay the same in every version
+          for file in target/{,*/}release/bundle/*/*.{exe,dmg,deb,AppImage}; do
+            cp "$file" "Scientific-Calculator-$RUNNER_OS.${file##*.}"
+          done
+          gh release upload "$GITHUB_REF_NAME" Scientific-Calculator-*
