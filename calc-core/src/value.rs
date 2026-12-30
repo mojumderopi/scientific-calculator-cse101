@@ -131,12 +131,12 @@ impl Value {
         Ok(approx(x.with_precision(PRECISION).value()))
     }
 
-    /// The simplest fraction that agrees with this decimal to 25 digits.
-    pub(crate) fn nearest_fraction(&self) -> Option<Value> {
+    /// The simplest fraction that agrees with this decimal to so many digits.
+    pub(crate) fn nearest_fraction(&self, digits: usize) -> Option<Value> {
         if self.is_zero() {
             return Some(self.clone());
         }
-        let x = self.to_float().with_precision(25).value();
+        let x = self.to_float().with_precision(digits).value();
         RBig::simplest_from_float(&x).map(Value::rational)
     }
 

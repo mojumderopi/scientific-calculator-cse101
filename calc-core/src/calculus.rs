@@ -308,5 +308,12 @@ fn integrate(f: impl Fn(f64) -> f64, from: &Value, to: &Value) -> Result<Value> 
         return Ok(Value::default());
     }
     let digits = (sum.abs() / error).log10().floor().clamp(1.0, 14.0);
-    Ok(Value::from_f64(sum, digits as usize))
+    let value = Value::from_f64(sum, digits as usize);
+    // 0.33333333333333 is 1/3, as Casio shows it: a chance match to 13 digits with such
+    // small numbers has odds of about one in a hundred million
+    let fraction = (digits >= 13.0).then(|| value.nearest_fraction(13)).flatten();
+    let small = |x: &RBig| x.numerator().to_f64().value().abs() * x.denominator().to_f64().value() < 1e5;
+    Ok(fraction
+        .filter(|x| x.as_rational().is_some_and(|x| small(&x)))
+        .unwrap_or(value))
 }

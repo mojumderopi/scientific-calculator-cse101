@@ -73,7 +73,7 @@ pub fn polynomial_roots(mut p: Vec<Value>) -> Result<Vec<Complex>> {
         let fraction = found
             .iter()
             .filter(|z| z.is_real())
-            .filter_map(|z| z.re.nearest_fraction())
+            .filter_map(|z| z.re.nearest_fraction(25))
             .find(|x| at(&p, x).is_ok_and(|y| y.is_zero()));
         let Some(x) = fraction else {
             roots.extend(found);
