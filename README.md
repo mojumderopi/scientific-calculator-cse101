@@ -1,58 +1,81 @@
-# Scientific Calculator (CSE101)
+# Scientific Calculator
 
-A simple scientific calculator implemented in Python — a student project for CSE101. This repository contains multiple implementations and small test scripts implementing a GUI-based and CLI-capable scientific calculator.
+A scientific calculator engine written in Rust. It gives exact answers where it can (`sin(15)` is `(√6-√2)/4`) and runs natively or in the browser through WebAssembly.
+
+It began as a Python/Tkinter project for CSE101. That version is still in the history, at commit [`297d741`](https://github.com/mojumderopi/scientific-calculator-cse101/tree/297d741).
+
+**Status:** the engine works, with a small test page for the browser. The full calculator interface is not built yet; see [plan.md](plan.md) for the roadmap.
 
 ## Features
 
-- Basic arithmetic: add, subtract, multiply, divide
-- Scientific functions: trigonometry, logarithms, exponentiation (implemented in the included scripts)
-- Simple Tkinter-based GUI (included example windows and test scripts)
+- **Exact results:** fractions, square roots and multiples of π, each with a 15-digit decimal form
+- **Functions:** `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `log` (base 10), `ln`, `sqrt` or `√`, powers, `!` and `%`
+- **Angles:** degrees, radians and gradians
+- **Casio-style input:** `2pi`, `3sin(30)`, `Ans`, and the variables `A`–`F`, `x` and `y`
+- **Clear errors:** `2 3` gives "Missing operator between two numbers"
 
-## Requirements
+| Input | Exact | Decimal |
+| :--- | :--- | :--- |
+| `0.1+0.2` | `3/10` | `0.3` |
+| `1/(1+sqrt(2))` | `√2-1` | `0.414213562373095` |
+| `sin(15)` in degrees | `(√6-√2)/4` | `0.258819045102521` |
+| `ln(2)` | none | `0.693147180559945` |
 
-- Python 3.8 or newer
-- Tkinter (usually included with standard Python distributions)
+As on a Casio fx-991, implied multiplication goes before division, so `6÷2(1+2)` is 1 and `6÷2×(1+2)` is 9.
 
-No external packages are required by the repository as provided. If you add dependencies, list them in a requirements.txt file.
+## Build and test
 
-## Files
-
-- `scientifc_calculator.py` — Primary calculator implementation (note: filename contains a typo `scientifc`). Run this to start the main calculator application.
-- `sci-calc-two.py` — Alternate implementation or iteration of the calculator.
-- `window_code.py` — Helper code for Tkinter window setup and layout used by the GUI apps.
-- `test_tk.py` — Small test script that demonstrates or tests the Tkinter GUI.
-
-## Usage
-
-To run the main calculator (if the script is executable as a script):
+Install the current stable [Rust](https://rustup.rs) (tested with 1.101). On Windows you also need the Visual Studio C++ build tools. Then run these from the project folder:
 
 ```bash
-python scientifc_calculator.py
+cargo build
+cargo test
 ```
 
-Or run the alternate implementation:
+## Run it in the browser
+
+Do this once, to add the WebAssembly target and the tool that connects it to JavaScript. The tool's version must match the one in `calc-core/Cargo.toml`.
 
 ```bash
-python "sci-calc-two.py"
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
 ```
 
-If you encounter any Tkinter-related errors, ensure Tkinter is available for your Python installation. On some Linux distributions you may need to install a system package (for example: `sudo apt install python3-tk`).
+Build the engine for the browser, and repeat this after changing any Rust code:
 
-## Contributing
+```bash
+cargo build -p calc-core --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir wasm-test/pkg target/wasm32-unknown-unknown/release/calc_core.wasm
+```
 
-Contributions, bug reports, and improvements are welcome. Suggested workflows:
+Serve the test page with any static file server. With Python:
 
-- Open an issue describing the change or bug.
-- Fork the repository and create a feature branch.
-- Submit a Pull Request with a clear description and tests where applicable.
+```bash
+python -m http.server 8080 -d wasm-test
+```
 
-Please add a `requirements.txt` if you introduce external Python dependencies.
+Open <http://localhost:8080>. It should say "Checks: 11 of 11 passed", and you can type your own expressions. Opening `index.html` directly from disk does not work, because browsers block WebAssembly there.
 
-## Notes
+## Use it from Rust
 
-- Consider renaming `scientifc_calculator.py` to `scientific_calculator.py` to fix the filename typo; if you do, update any imports or documentation that reference the current name.
-- If you'd like a packaged installation or command-line entry point, add a setup.py/pyproject.toml and a requirements file.
+```rust
+use calc_core::{Context, evaluate};
+
+let value = evaluate("sin(15)", &Context::default())?; // degrees by default
+assert_eq!(value.to_exact().as_deref(), Some("(√6-√2)/4"));
+assert_eq!(value.to_decimal(), "0.258819045102521");
+```
+
+## Project layout
+
+- `calc-core/src/parser.rs`: turns text into an expression
+- `calc-core/src/value.rs`: exact and decimal arithmetic
+- `calc-core/src/lib.rs`: the public Rust API
+- `calc-core/src/wasm.rs`: the JavaScript API
+- `calc-core/tests/engine.rs`: tests
+- `wasm-test/index.html`: browser test page
+- `plan.md` and `architecture_review.md`: roadmap and design decisions
 
 ## License
 
-No license file is included in this repository. 
+No license file is included in this repository.

@@ -1,11 +1,5 @@
 <!DOCTYPE html>
-<!--
-  Checks that the Rust engine runs in a browser. From the project root:
-    cargo build -p calc-core --release --target wasm32-unknown-unknown
-    target/tools/bin/wasm-bindgen --target web --out-dir wasm-test/pkg target/wasm32-unknown-unknown/release/calc_core.wasm
-    python -m http.server 8080 -d wasm-test
-  then open http://localhost:8080 (WebAssembly does not load from file://).
--->
+<!-- Checks that the Rust engine runs in a browser. Build steps are in README.md. -->
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
