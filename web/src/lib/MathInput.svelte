@@ -40,6 +40,7 @@
 
 	export function insert(latex: string) {
 		field.insert(latex, { focus: true, selectionMode: 'placeholder' });
+		value = field.value;
 	}
 	export function command(name: 'deleteBackward' | 'moveToPreviousChar' | 'selectAll') {
 		field.focus();
@@ -62,7 +63,7 @@
 	aria-label={label}
 	oninput={() => (value = field.value)}
 	onkeydowncapture={(event: KeyboardEvent) => {
-		// MathLive reports changes a moment later, which is too late for a quick Enter
+		// not left to `input`, which MathLive sends too late for a quick Enter
 		value = field.value;
 		onkeydown?.(event);
 	}}

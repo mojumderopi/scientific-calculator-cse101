@@ -133,7 +133,7 @@
 	}
 	/* name on the left, value on the right, as lines on the pad */
 	.results {
-		@apply grid max-w-2xl grid-cols-[auto_1fr] text-lg;
+		@apply grid max-w-2xl grid-cols-[1fr_auto] text-lg;
 	}
 	.results > * {
 		@apply flex flex-wrap items-center gap-x-3 border-b border-dashed border-rule py-1.5;

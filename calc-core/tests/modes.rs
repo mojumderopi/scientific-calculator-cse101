@@ -434,3 +434,19 @@ fn saved_values_come_back_the_same() {
         }
     }
 }
+
+#[test]
+fn long_fractions_are_shown_as_decimals_but_kept_exact() {
+    let value = evaluate("6.62607015e-34*3", &Context::default()).unwrap();
+    assert_eq!(value.to_exact(), None);
+    assert_eq!(value.to_latex(), None);
+    assert_eq!(value.to_decimal(), "1.987821045e-33");
+
+    let back = Complex::from_saved(&value.to_saved()).unwrap();
+    let ratio = Context { ans: back, ..Context::default() };
+    let ratio = evaluate("Ans/6.62607015e-34", &ratio).unwrap();
+    assert_eq!(ratio.to_exact().as_deref(), Some("3"));
+
+    let short = evaluate("1/999999999999999", &Context::default()).unwrap();
+    assert_eq!(short.to_exact().as_deref(), Some("1/999999999999999"));
+}

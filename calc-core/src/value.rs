@@ -637,13 +637,19 @@ impl Value {
         }
     }
 
-    /// Exact form for the S⇔D toggle: `3/10`, `√2/2`, `3π/4`. `None` if only a decimal is known.
+    /// Exact form for the S⇔D toggle: `3/10`, `√2/2`, `3π/4`. `None` if only a decimal is known,
+    /// or if a denominator is longer than the decimal, as in Planck's constant.
     pub fn to_exact(&self) -> Option<String> {
-        self.exact_form(false)
+        self.exact_form(false).filter(|_| self.is_readable())
     }
 
     pub fn to_latex(&self) -> Option<String> {
-        self.exact_form(true)
+        self.exact_form(true).filter(|_| self.is_readable())
+    }
+
+    fn is_readable(&self) -> bool {
+        let longest = UBig::from(10u8).pow(SHOWN_DIGITS);
+        matches!(self, Value::Exact(terms) if terms.values().all(|c| *c.denominator() <= longest))
     }
 
     fn exact_form(&self, latex: bool) -> Option<String> {
@@ -712,7 +718,7 @@ impl Value {
 
     /// Text that `from_saved` turns back into the same value, for storing between visits.
     pub(crate) fn to_saved(&self) -> String {
-        self.to_exact()
+        self.exact_form(false)
             .filter(|text| text.len() < 400)
             .unwrap_or_else(|| format!("~{:e}", self.to_float()))
     }
