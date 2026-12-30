@@ -227,13 +227,15 @@ fn oversized_input_is_rejected() {
         .stack_size(megabytes << 20)
         .spawn(|| {
             let run = |input: String| evaluate(&input, &Context::default());
+            assert!(run("sin(1+".repeat(24) + "1").is_ok());
             assert!(run("(".repeat(499) + "1").is_err());
             assert!(run("-".repeat(499) + "1").is_err());
             assert!(run("√".repeat(499) + "1").is_err());
             assert!(run("1".repeat(501)).is_err());
             assert!(run(format!("{}1{}", "(".repeat(45), ")".repeat(45))).is_ok());
             assert_eq!(run("1+".repeat(249) + "1").unwrap().to_decimal(), "250");
-            assert_eq!(run("1".to_string() + &"%".repeat(499)).unwrap().to_decimal(), "1e-998");
+            assert!(run("1".to_string() + &"%".repeat(499)).is_err());
+            assert_eq!(run("1".to_string() + &"%".repeat(99)).unwrap().to_decimal(), "1e-198");
         })
         .unwrap()
         .join()

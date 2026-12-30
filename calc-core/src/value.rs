@@ -41,7 +41,7 @@ fn tolerance() -> DBig {
     DBig::from_parts(IBig::ONE, -40)
 }
 
-fn approx(x: DBig) -> Value {
+pub(crate) fn approx(x: DBig) -> Value {
     if magnitude(&x) <= 30 {
         let nearest = x.round();
         if (&x - &nearest).abs() <= x.clone().abs() * tolerance() {
@@ -85,7 +85,62 @@ impl Value {
         Value::Approx(DBig::e(PRECISION))
     }
 
-    fn is_zero(&self) -> bool {
+    pub(crate) fn integer(x: i64) -> Value {
+        Value::rational(x.into())
+    }
+
+    /// A machine-precision result, keeping only the digits that can be trusted.
+    pub(crate) fn from_f64(x: f64, digits: usize) -> Value {
+        let text = format!("{x:.*e}", digits - 1);
+        let x = RBig::from_str_decimal(&text).expect("a finite number");
+        approx(float(&x, PRECISION))
+    }
+
+    pub(crate) fn to_f64(&self) -> f64 {
+        self.to_float().to_f64().value()
+    }
+
+    pub(crate) fn to_integer(&self) -> Option<IBig> {
+        self.as_rational()
+            .filter(RBig::is_int)
+            .map(|x| x.numerator().clone())
+    }
+
+    /// The same number as a plain 50-digit decimal, so iterations do not build up huge fractions.
+    pub(crate) fn approximate(self) -> Value {
+        if self.is_zero() {
+            return self;
+        }
+        Value::Approx(self.to_float())
+    }
+
+    /// Turns a decimal that is an integer after all back into one.
+    pub(crate) fn settle(self) -> Value {
+        match self {
+            Value::Approx(x) => approx(x.with_precision(PRECISION - 8).value()),
+            exact => exact,
+        }
+    }
+
+    /// Rounds to `digits`, and to 0 if that small compared to `scale`.
+    pub(crate) fn rounded(self, digits: usize, scale: f64) -> Result<Value> {
+        if self.to_f64().abs() < scale * 1e-22 {
+            return Ok(Value::default());
+        }
+        let x = self.to_float().with_precision(digits).value();
+        Ok(approx(x.with_precision(PRECISION).value()))
+    }
+
+    /// The simplest fraction that agrees with this decimal to 25 digits.
+    pub(crate) fn nearest_fraction(&self) -> Option<Value> {
+        if self.is_zero() {
+            return Some(self.clone());
+        }
+        let x = self.to_float().with_precision(25).value();
+        RBig::simplest_from_float(&x).map(Value::rational)
+    }
+
+    pub(crate) fn is_zero(&self) -> bool {
         self == &Value::default()
     }
 
@@ -99,7 +154,7 @@ impl Value {
         }
     }
 
-    fn as_rational(&self) -> Option<RBig> {
+    pub(crate) fn as_rational(&self) -> Option<RBig> {
         match self.single() {
             Some((c, 1, 0)) => Some(c.clone()),
             _ if self.is_zero() => Some(RBig::ZERO),
@@ -107,7 +162,7 @@ impl Value {
         }
     }
 
-    fn to_float(&self) -> DBig {
+    pub(crate) fn to_float(&self) -> DBig {
         let terms = match self {
             Value::Approx(x) => return x.clone(),
             Value::Exact(terms) if terms.is_empty() => return DBig::ZERO,
@@ -221,7 +276,7 @@ impl Value {
         self.mul(other.inv()?)
     }
 
-    fn inv(self) -> Result<Value> {
+    pub fn inv(self) -> Result<Value> {
         if self.is_zero() {
             return Err(CalcError::new("Cannot divide by zero"));
         }
@@ -276,14 +331,18 @@ impl Value {
                 "A negative number to this power is not a real number",
             ));
         }
-        let log = self.to_float().abs().ln() * exponent.to_float();
-        // ln(10^10000) ≈ 23026; checked first because exp of a huge number never finishes
-        if log.clone().abs() > DBig::from(23_026) {
-            return Err(if log.is_negative() { too_small() } else { too_large() });
-        }
-        let power = approx(log.exp());
+        let power = Value::Approx(self.to_float().abs().ln() * exponent.to_float()).exp()?;
         let flip = negative && rational.is_some_and(|e| e.numerator().bit(0));
         Ok(if flip { power.neg() } else { power })
+    }
+
+    pub fn exp(self) -> Result<Value> {
+        let x = self.to_float();
+        // ln(10^10000) ≈ 23026; checked first because exp of a huge number never finishes
+        if x.clone().abs() > DBig::from(23_026) {
+            return Err(if x.is_negative() { too_small() } else { too_large() });
+        }
+        Ok(if x == DBig::ZERO { Value::integer(1) } else { approx(x.exp()) })
     }
 
     fn power_stays_small(&self, n: i32) -> bool {
@@ -353,6 +412,94 @@ impl Value {
     pub fn log10(self) -> Result<Value> {
         self.require_positive("log")?;
         Ok(approx(self.to_float().log10()))
+    }
+
+    pub fn abs(self) -> Value {
+        if self.is_negative() { self.neg() } else { self }
+    }
+
+    pub fn sinh(self) -> Result<Value> {
+        self.clone().abs().exp()?; // reports overflow
+        Ok(if self.is_zero() { self } else { approx(self.to_float().sinh()) })
+    }
+
+    pub fn cosh(self) -> Result<Value> {
+        self.clone().abs().exp()?;
+        Ok(if self.is_zero() { Value::integer(1) } else { approx(self.to_float().cosh()) })
+    }
+
+    pub fn tanh(self) -> Result<Value> {
+        let x = self.to_float();
+        Ok(if self.is_zero() {
+            self
+        } else if x.clone().abs() > DBig::from(100) {
+            // 1 to more digits than are kept
+            Value::integer(if x.is_negative() { -1 } else { 1 })
+        } else {
+            approx(x.tanh())
+        })
+    }
+
+    pub fn asinh(self) -> Result<Value> {
+        Ok(if self.is_zero() { self } else { approx(self.to_float().asinh()) })
+    }
+
+    pub fn acosh(self) -> Result<Value> {
+        if self.to_float() < DBig::ONE {
+            return Err(CalcError::new("acosh needs a number of 1 or more"));
+        }
+        Ok(approx(self.to_float().acosh()))
+    }
+
+    pub fn atanh(self) -> Result<Value> {
+        if self.to_float().abs() >= DBig::ONE {
+            return Err(CalcError::new("atanh needs a number between -1 and 1"));
+        }
+        Ok(if self.is_zero() { self } else { approx(self.to_float().atanh()) })
+    }
+
+    /// Permutations n!/(n-r)!, or combinations when `combine` is set.
+    pub fn choose(self, r: Value, combine: bool) -> Result<Value> {
+        let invalid = || CalcError::new("nCr and nPr need whole numbers with 0 ≤ r ≤ n");
+        let n = self.to_integer().ok_or_else(invalid)?;
+        let mut r = r.to_integer().ok_or_else(invalid)?;
+        if r < IBig::ZERO || r > n {
+            return Err(invalid());
+        }
+        if combine {
+            r = r.clone().min(&n - r);
+        }
+        let r = u32::try_from(r)
+            .ok()
+            .filter(|&r| r <= 1000)
+            .ok_or_else(too_large)?;
+        let mut result = IBig::ONE;
+        for i in 0..r {
+            result *= &n - i;
+            if combine {
+                result /= i + 1;
+            }
+            if result.bit_len() > MAX_BITS {
+                return Err(too_large());
+            }
+        }
+        Value::rational(result.into()).limited()
+    }
+
+    pub fn gcd(self, other: Value) -> Result<Value> {
+        match (self.to_integer(), other.to_integer()) {
+            (Some(a), Some(b)) if a == IBig::ZERO && b == IBig::ZERO => Ok(Value::default()),
+            (Some(a), Some(b)) => Ok(Value::rational(RBig::from(a.gcd(b)))),
+            _ => Err(CalcError::new("GCD and LCM need whole numbers")),
+        }
+    }
+
+    pub fn lcm(self, other: Value) -> Result<Value> {
+        let gcd = self.clone().gcd(other.clone())?;
+        if gcd.is_zero() {
+            return Ok(gcd);
+        }
+        Ok(self.mul(other)?.div(gcd)?.abs())
     }
 
     fn require_positive(&self, name: &str) -> Result<()> {
@@ -492,6 +639,14 @@ impl Value {
 
     /// Exact form for the S⇔D toggle: `3/10`, `√2/2`, `3π/4`. `None` if only a decimal is known.
     pub fn to_exact(&self) -> Option<String> {
+        self.exact_form(false)
+    }
+
+    pub fn to_latex(&self) -> Option<String> {
+        self.exact_form(true)
+    }
+
+    fn exact_form(&self, latex: bool) -> Option<String> {
         let Value::Exact(terms) = self else {
             return None;
         };
@@ -503,16 +658,25 @@ impl Value {
             &lcm / (&lcm).gcd(c.denominator()) * c.denominator()
         });
         let lowest = terms.keys().map(|&(_, k)| k).min().unwrap_or(0).min(0);
+        let pi = |power: i32| match (power, latex) {
+            (0, _) => String::new(),
+            (1, false) => "π".into(),
+            (1, true) => "\\pi ".into(),
+            (k, false) => format!("π^{k}"),
+            (k, true) => format!("\\pi^{{{k}}}"),
+        };
+        let root = |n: u64| match (n, latex) {
+            (1, _) => String::new(),
+            (_, false) => format!("√{n}"),
+            (_, true) => format!("\\sqrt{{{n}}}"),
+        };
 
         let mut parts: Vec<_> = terms.iter().collect();
         parts.sort_by_key(|(_, c)| c.is_negative());
         let mut top = String::new();
         for &(&(radicand, pi_power), c) in &parts {
             let scaled = c * RBig::from(denominator.clone());
-            let symbols = match radicand {
-                1 => pi_text(pi_power - lowest),
-                n => format!("√{n}{}", pi_text(pi_power - lowest)),
-            };
+            let symbols = root(radicand) + &pi(pi_power - lowest);
             if c.is_negative() {
                 top.push('-');
             } else if !top.is_empty() {
@@ -525,25 +689,39 @@ impl Value {
             top += &symbols;
         }
 
-        let bottom = match (denominator == UBig::ONE, lowest) {
-            (true, 0) => return Some(top),
-            (true, _) => pi_text(-lowest),
-            (false, 0) => denominator.to_string(),
-            (false, _) => format!("({denominator}{})", pi_text(-lowest)),
-        };
-        Some(if parts.len() > 1 {
-            format!("({top})/{bottom}")
-        } else {
-            format!("{top}/{bottom}")
-        })
+        if denominator == UBig::ONE && lowest == 0 {
+            return Some(top);
+        }
+        let mut bottom = pi(-lowest);
+        if denominator != UBig::ONE {
+            bottom.insert_str(0, &denominator.to_string());
+        }
+        if latex {
+            // the sign reads better in front of the fraction
+            let sign = if parts.len() == 1 && top.starts_with('-') { "-" } else { "" };
+            return Some(format!("{sign}\\frac{{{}}}{{{bottom}}}", &top[sign.len()..]));
+        }
+        if parts.len() > 1 {
+            top = format!("({top})");
+        }
+        if denominator != UBig::ONE && lowest != 0 {
+            bottom = format!("({bottom})");
+        }
+        Some(format!("{top}/{bottom}"))
     }
-}
 
-fn pi_text(power: i32) -> String {
-    match power {
-        0 => String::new(),
-        1 => "π".into(),
-        k => format!("π^{k}"),
+    /// Text that `from_saved` turns back into the same value, for storing between visits.
+    pub(crate) fn to_saved(&self) -> String {
+        self.to_exact()
+            .filter(|text| text.len() < 400)
+            .unwrap_or_else(|| format!("~{:e}", self.to_float()))
+    }
+
+    pub(crate) fn from_saved(text: &str, parse: impl Fn(&str) -> Result<Value>) -> Result<Value> {
+        match text.strip_prefix('~') {
+            Some(digits) => Ok(parse(digits)?.approximate()),
+            None => parse(text),
+        }
     }
 }
 

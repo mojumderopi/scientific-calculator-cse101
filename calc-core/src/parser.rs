@@ -1,16 +1,43 @@
 //! Text → tokens → AST.
 //!
-//! Precedence, tightest first: `!` `%`, then `^` (right-associative), implicit
+//! Precedence, tightest first: `!` `%`, then `^` (right-associative), `∠`, implicit
 //! multiplication, unary minus, `*` `/`, `+` `-`. Implicit multiplication binds
 //! tighter than division as on the Casio fx-991: `1/2pi` is `1/(2pi)`.
 
 use crate::CalcError;
+use crate::complex::Complex;
 use crate::value::Value;
 use dashu::rational::RBig;
 
 const MAX_CHARS: usize = 500;
 const MAX_DEPTH: usize = 100;
 const MAX_EXPONENT: i32 = 9999;
+
+impl Expr {
+    pub fn has_integral(&self) -> bool {
+        match self {
+            Expr::Num(_) | Expr::Ans | Expr::Var(_) => false,
+            Expr::Neg(a) | Expr::Factorial(a) | Expr::Percent(a) => a.has_integral(),
+            Expr::Bin(_, a, b) => a.has_integral() || b.has_integral(),
+            Expr::Call(Func::Integral, _) => true,
+            Expr::Call(_, args) => args.iter().any(Expr::has_integral),
+        }
+    }
+
+    pub fn uses_x(&self) -> bool {
+        match self {
+            Expr::Num(_) | Expr::Ans => false,
+            Expr::Var(name) => *name == 'x',
+            Expr::Neg(a) | Expr::Factorial(a) | Expr::Percent(a) => a.uses_x(),
+            Expr::Bin(_, a, b) => a.uses_x() || b.uses_x(),
+            // these bind their own x in the first argument
+            Expr::Call(Func::Integral | Func::Derivative | Func::Sum | Func::Product, args) => {
+                args[1..].iter().any(Expr::uses_x)
+            }
+            Expr::Call(_, args) => args.iter().any(Expr::uses_x),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Func {
@@ -20,19 +47,37 @@ pub enum Func {
     Asin,
     Acos,
     Atan,
+    Sinh,
+    Cosh,
+    Tanh,
+    Asinh,
+    Acosh,
+    Atanh,
     Log,
     Ln,
     Sqrt,
+    Root,
+    Abs,
+    Arg,
+    Conj,
+    Ncr,
+    Npr,
+    Gcd,
+    Lcm,
+    Integral,
+    Derivative,
+    Sum,
+    Product,
 }
 
 #[derive(Debug)]
 pub enum Expr {
-    Num(Value),
+    Num(Complex),
     Ans,
     Var(char),
     Neg(Box<Expr>),
     Bin(char, Box<Expr>, Box<Expr>),
-    Call(Func, Box<Expr>),
+    Call(Func, Vec<Expr>),
     Factorial(Box<Expr>),
     Percent(Box<Expr>),
 }
@@ -42,30 +87,69 @@ enum Token {
     Num(RBig),
     Name(&'static str),
     Var(char),
-    Func(&'static str, Func),
+    Func(&'static Signature),
     Sym(char),
     End,
 }
 
-const FUNCS: [(&str, Func); 9] = [
-    ("asin", Func::Asin),
-    ("acos", Func::Acos),
-    ("atan", Func::Atan),
-    ("sqrt", Func::Sqrt),
-    ("sin", Func::Sin),
-    ("cos", Func::Cos),
-    ("tan", Func::Tan),
-    ("log", Func::Log),
-    ("ln", Func::Ln),
+/// A function's name, how many arguments it takes, and an example for error messages.
+#[derive(Debug, PartialEq)]
+struct Signature {
+    name: &'static str,
+    func: Func,
+    args: (usize, usize),
+    example: &'static str,
+}
+
+const fn f(name: &'static str, func: Func, args: (usize, usize), example: &'static str) -> Signature {
+    Signature {
+        name,
+        func,
+        args,
+        example,
+    }
+}
+
+static FUNCS: [Signature; 29] = [
+    f("sin", Func::Sin, (1, 1), "sin(2)"),
+    f("cos", Func::Cos, (1, 1), "cos(2)"),
+    f("tan", Func::Tan, (1, 1), "tan(2)"),
+    f("asin", Func::Asin, (1, 1), "asin(0.5)"),
+    f("acos", Func::Acos, (1, 1), "acos(0.5)"),
+    f("atan", Func::Atan, (1, 1), "atan(2)"),
+    f("sinh", Func::Sinh, (1, 1), "sinh(2)"),
+    f("cosh", Func::Cosh, (1, 1), "cosh(2)"),
+    f("tanh", Func::Tanh, (1, 1), "tanh(2)"),
+    f("asinh", Func::Asinh, (1, 1), "asinh(2)"),
+    f("acosh", Func::Acosh, (1, 1), "acosh(2)"),
+    f("atanh", Func::Atanh, (1, 1), "atanh(0.5)"),
+    f("log", Func::Log, (1, 2), "log(2) or log(base, 2)"),
+    f("ln", Func::Ln, (1, 1), "ln(2)"),
+    f("sqrt", Func::Sqrt, (1, 1), "sqrt(2)"),
+    f("root", Func::Root, (2, 2), "root(3, 8)"),
+    f("abs", Func::Abs, (1, 1), "abs(-2)"),
+    f("arg", Func::Arg, (1, 1), "arg(1+i)"),
+    f("conj", Func::Conj, (1, 1), "conj(1+i)"),
+    f("nCr", Func::Ncr, (2, 2), "nCr(5, 2)"),
+    f("nPr", Func::Npr, (2, 2), "nPr(5, 2)"),
+    f("gcd", Func::Gcd, (2, 2), "gcd(12, 18)"),
+    f("lcm", Func::Lcm, (2, 2), "lcm(4, 6)"),
+    f("int", Func::Integral, (3, 3), "int(x^2, 0, 1)"),
+    f("diff", Func::Derivative, (2, 2), "diff(x^2, 3)"),
+    f("sum", Func::Sum, (3, 3), "sum(x^2, 1, 10)"),
+    f("prod", Func::Product, (3, 3), "prod(x, 1, 5)"),
+    f("ncr", Func::Ncr, (2, 2), "nCr(5, 2)"),
+    f("npr", Func::Npr, (2, 2), "nPr(5, 2)"),
 ];
 
 fn lookup(name: &str) -> Option<Token> {
-    if let Some((name, func)) = FUNCS.iter().find(|(n, _)| *n == name) {
-        return Some(Token::Func(name, *func));
+    if let Some(signature) = FUNCS.iter().find(|s| s.name == name) {
+        return Some(Token::Func(signature));
     }
     match name {
         "pi" => Some(Token::Name("pi")),
         "e" => Some(Token::Name("e")),
+        "i" => Some(Token::Name("i")),
         "ans" | "Ans" => Some(Token::Name("Ans")),
         _ => match name.as_bytes() {
             [c @ (b'A'..=b'F' | b'x' | b'y')] => Some(Token::Var(*c as char)),
@@ -170,7 +254,9 @@ fn tokenize(input: &str) -> Result<Vec<(Token, usize)>, CalcError> {
                         '×' | '·' => Token::Sym('*'),
                         '÷' => Token::Sym('/'),
                         '−' => Token::Sym('-'),
-                        '+' | '-' | '*' | '/' | '^' | '(' | ')' | '!' | '%' | '√' => Token::Sym(c),
+                        '+' | '-' | '*' | '/' | '^' | '(' | ')' | '!' | '%' | '√' | ',' | '∠' | '=' => {
+                            Token::Sym(c)
+                        }
                         _ => {
                             return Err(CalcError::at(start, format!("Unexpected character '{c}'")));
                         }
@@ -206,6 +292,8 @@ pub fn parse(input: &str) -> Parsed {
     match parser.peek() {
         Token::End => Ok(expr),
         Token::Sym(')') => Err(parser.error("This ')' has no matching '('")),
+        Token::Sym('=') => Err(parser.error("Use solve for an equation, like solve x^2=4")),
+        Token::Sym(',') => Err(parser.error("A comma only belongs between function arguments")),
         _ => Err(parser.unexpected()),
     }
 }
@@ -282,7 +370,7 @@ impl Parser {
     }
 
     fn implicit_product(&mut self) -> Parsed {
-        let mut left = self.power()?;
+        let mut left = self.polar()?;
         loop {
             match self.peek() {
                 Token::Num(_) if matches!(self.tokens[self.pos - 1].0, Token::Num(_)) => {
@@ -291,13 +379,23 @@ impl Parser {
                 Token::Num(_)
                 | Token::Name(_)
                 | Token::Var(_)
-                | Token::Func(..)
+                | Token::Func(_)
                 | Token::Sym('(' | '√') => {
-                    left = Expr::Bin('*', Box::new(left), Box::new(self.power()?));
+                    left = Expr::Bin('*', Box::new(left), Box::new(self.polar()?));
                 }
                 _ => return Ok(left),
             }
         }
+    }
+
+    /// `r∠θ`
+    fn polar(&mut self) -> Parsed {
+        let size = self.power()?;
+        if !self.eat('∠') {
+            return Ok(size);
+        }
+        let angle = self.nested(Self::exponent)?;
+        Ok(Expr::Bin('∠', Box::new(size), Box::new(angle)))
     }
 
     fn power(&mut self) -> Parsed {
@@ -321,7 +419,7 @@ impl Parser {
 
     fn postfix(&mut self) -> Parsed {
         let mut expr = self.nested(Self::primary)?;
-        loop {
+        for _ in 0..MAX_DEPTH {
             if self.eat('!') {
                 expr = Expr::Factorial(Box::new(expr));
             } else if self.eat('%') {
@@ -330,6 +428,7 @@ impl Parser {
                 return Ok(expr);
             }
         }
+        Err(self.error("Expression is nested too deeply"))
     }
 
     fn primary(&mut self) -> Parsed {
@@ -338,18 +437,13 @@ impl Parser {
             return Err(self.unexpected());
         }
         let expr = match token {
-            Token::Num(n) => Expr::Num(Value::rational(n)),
-            Token::Name("pi") => Expr::Num(Value::pi()),
-            Token::Name("e") => Expr::Num(Value::e()),
+            Token::Num(n) => Expr::Num(Value::rational(n).into()),
+            Token::Name("pi") => Expr::Num(Value::pi().into()),
+            Token::Name("e") => Expr::Num(Value::e().into()),
+            Token::Name("i") => Expr::Num(Complex::i()),
             Token::Name(_) => Expr::Ans,
             Token::Var(name) => Expr::Var(name),
-            Token::Func(name, func) => {
-                self.pos += 1;
-                if !self.eat('(') {
-                    return Err(self.error(format!("{name} needs parentheses, like {name}(2)")));
-                }
-                return Ok(Expr::Call(func, Box::new(self.close_paren()?)));
-            }
+            Token::Func(signature) => return self.call(signature),
             Token::Sym('(') => {
                 self.pos += 1;
                 return self.close_paren();
@@ -358,7 +452,7 @@ impl Parser {
                 self.pos += 1;
                 return Ok(Expr::Call(
                     Func::Sqrt,
-                    Box::new(self.nested(Self::primary)?),
+                    vec![self.nested(Self::primary)?],
                 ));
             }
             _ => return Err(self.unexpected()),
@@ -367,11 +461,39 @@ impl Parser {
         Ok(expr)
     }
 
+    fn call(&mut self, signature: &Signature) -> Parsed {
+        self.pos += 1;
+        if !self.eat('(') {
+            return Err(self.error(format!(
+                "{} needs parentheses, like {}",
+                signature.name, signature.example
+            )));
+        }
+        let mut args = vec![self.sum()?];
+        while self.eat(',') {
+            args.push(self.sum()?);
+        }
+        let (least, most) = signature.args;
+        if !(least..=most).contains(&args.len()) {
+            return Err(self.error(format!(
+                "{} is written like {}",
+                signature.name, signature.example
+            )));
+        }
+        self.expect_close()?;
+        Ok(Expr::Call(signature.func, args))
+    }
+
     /// The rest of a parenthesised group. As on Casio, a `)` may be left off at the end.
     fn close_paren(&mut self) -> Parsed {
         let inner = self.sum()?;
+        self.expect_close()?;
+        Ok(inner)
+    }
+
+    fn expect_close(&mut self) -> Result<(), CalcError> {
         if self.eat(')') || self.peek() == &Token::End {
-            Ok(inner)
+            Ok(())
         } else {
             Err(self.error("Expected ')'"))
         }
