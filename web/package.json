@@ -1,0 +1,32 @@
+{
+	"name": "scientific-calculator",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"engine": "cargo build -p calc-core --release --target wasm32-unknown-unknown && \"../target/tools/bin/wasm-bindgen\" --target web --out-dir src/lib/engine ../target/wasm32-unknown-unknown/release/calc_core.wasm",
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --fail-on-warnings && tsc -p src/service-worker --noEmit",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "^4.0.2",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
+		"@tailwindcss/vite": "^4.3.5",
+		"@tauri-apps/cli": "^2.13.1",
+		"@types/node": "^26.6.12",
+		"mathlive": "^0.112.1",
+		"svelte": "^5.63.1",
+		"svelte-check": "^4.8.2",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.6",
+		"vitest": "^5.1.2"
+	}
+}

@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+@import 'mathlive/fonts.css';
+
+/*
+ * The page is a sheet of engineering computation paper: a ruled header and left margin
+ * around a gridded body. In dark mode it is a chalkboard.
+ */
+@theme {
+	--color-pad: light-dark(#eff4e4, #1c2a24);
+	--color-rule: light-dark(#b4cba6, #3f5a4c);
+	--color-grid: light-dark(#dfe9d1, #22332b);
+	--color-key: light-dark(#fbfdf7, #293c33);
+	--color-ink: light-dark(#1b2a4a, #edf2e6);
+	--color-pencil: light-dark(#4b6152, #a9bfae);
+	--color-red-pen: light-dark(#b3261e, #ff9d8f);
+	--color-highlight: light-dark(#ffe66b, #6f6414);
+	--font-main: KaTeX_Main, 'Latin Modern Roman', Cambria, serif;
+	--font-sans: KaTeX_SansSerif, 'Latin Modern Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+@layer base {
+	:root {
+		color-scheme: light dark;
+		scrollbar-color: var(--color-rule) transparent;
+	}
+	body {
+		@apply bg-pad font-sans text-ink;
+		--keyboard-zindex: 30;
+		--keyboard-background: var(--color-pad);
+		--keyboard-border: var(--color-rule);
+		--keyboard-accent-color: var(--color-ink);
+		--keycap-text: var(--color-ink);
+		--keycap-background: var(--color-key);
+		--keycap-background-hover: var(--color-highlight);
+		--keycap-border: var(--color-rule);
+		--keycap-border-bottom: var(--color-rule);
+		--keycap-secondary-text: var(--color-ink);
+		--keycap-secondary-background: var(--color-pad);
+		--keycap-secondary-background-hover: var(--color-highlight);
+		--keycap-secondary-border: var(--color-rule);
+		--keycap-secondary-border-bottom: var(--color-rule);
+	}
+	:focus-visible {
+		outline: 2px solid var(--color-ink);
+		outline-offset: 1px;
+	}
+	button:not(:disabled) {
+		cursor: pointer;
+	}
+	input,
+	select,
+	textarea {
+		@apply rounded-sm border border-rule bg-key px-2 py-1.5 font-main text-lg;
+	}
+	/* iOS zooms in on fields with smaller text */
+	::placeholder {
+		color: var(--color-pencil);
+		opacity: 0.75;
+	}
+	h1 {
+		@apply font-main text-3xl font-bold;
+	}
+	h2 {
+		@apply font-main text-xl font-bold;
+	}
+	math-field {
+		--hue: 220;
+		--contains-highlight-background-color: transparent;
+		--placeholder-color: var(--color-pencil);
+		--selection-background-color: var(--color-highlight);
+		--selection-color: var(--color-ink);
+		--caret-color: var(--color-ink);
+		color: var(--color-ink);
+		background: transparent;
+	}
+	math-field:focus-within {
+		outline: 1px solid var(--color-ink);
+	}
+	math-field::part(menu-toggle) {
+		display: none;
+	}
+	/* MathLive's own keyboard is for phones, on the pages without a keypad */
+	@media (pointer: fine) {
+		math-field::part(virtual-keyboard-toggle) {
+			display: none;
+		}
+	}
+	math-field::part(virtual-keyboard-toggle) {
+		color: var(--color-pencil);
+	}
+	math-field.no-keyboard::part(virtual-keyboard-toggle) {
+		display: none;
+	}
+}
+
+@layer components {
+	.sheet {
+		background:
+			linear-gradient(var(--color-grid) 1px, transparent 1px) 0 -1px / 1.25rem 1.25rem,
+			linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) -1px 0 / 1.25rem 1.25rem;
+	}
+	.label {
+		@apply flex flex-col gap-1 text-pencil;
+	}
+	.choice {
+		@apply rounded-sm px-2 py-1 text-pencil;
+	}
+	.choice:hover {
+		@apply text-ink;
+	}
+	.choice[aria-pressed='true'],
+	.choice[aria-current='page'],
+	.choice:has(:checked) {
+		@apply bg-highlight text-ink;
+	}
+	/* a math-field that looks like the other fields */
+	.field {
+		@apply block w-full rounded-sm border border-rule bg-key px-2 py-1 text-xl;
+	}
+	.bracket {
+		@apply relative grid w-fit items-center gap-1 px-3 py-1;
+	}
+	.bracket::before,
+	.bracket::after {
+		@apply absolute inset-y-0 w-2 border-2 border-ink;
+		content: '';
+	}
+	.bracket::before {
+		@apply left-0 border-r-0;
+	}
+	.bracket::after {
+		@apply right-0 border-l-0;
+	}
+	/* name on the left, value on the right, as lines on the pad */
+	.results {
+		@apply grid max-w-2xl grid-cols-[auto_1fr] text-lg;
+	}
+	.results > * {
+		@apply flex flex-wrap items-center gap-x-3 border-b border-dashed border-rule py-1.5;
+	}
+	.results > dd {
+		@apply min-w-0 justify-end pl-6 text-right;
+	}
+	.values :is(th, td) {
+		@apply min-w-32 border-b border-dashed border-rule px-4 py-1.5 text-right font-main text-lg;
+	}
+	.plain {
+		@apply rounded-sm border border-rule bg-key px-3 py-1.5;
+	}
+	.plain:hover {
+		border-color: var(--color-ink);
+	}
+}
