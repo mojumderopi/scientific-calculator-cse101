@@ -3,4 +3,4 @@ web/node_modules/
 web/.svelte-kit/
 web/build/
 web/src/lib/engine/
-web/src-tauri/gen/
+web/src-tauri/gen/schemas/

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.scientific_calculator" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/pad</item>
+    </style>
+</resources>

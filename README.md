@@ -78,6 +78,27 @@ npm run app
 
 The installer appears in `target/release/bundle`. This builds for the system you are on. Linux needs the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux) first.
 
+## Build the Android app
+
+You need Java 21, and from Google's Android SDK: platform 37, build tools 37.0.0 and NDK 29.0.14206865. [Tauri's guide](https://v2.tauri.app/start/prerequisites/#android) shows how to get them. Tell the build where they are; in PowerShell, for example:
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk"
+$env:ANDROID_HOME = "C:\path\to\sdk"
+$env:NDK_HOME = "$env:ANDROID_HOME\ndk\29.0.14206865"
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+```
+
+Then, from the `web` folder:
+
+```bash
+npm run android
+```
+
+The APK appears in `web/src-tauri/gen/android/app/build/outputs/apk/universal/release`. It runs on Android 8 and newer.
+
+It is signed with the debug key of the computer that built it, which is fine for your own phone. An update only installs over an app signed with the same key, so use a release key before giving the app to other people.
+
 ## Publish
 
 Neither of these has been run yet.
@@ -101,7 +122,7 @@ assert_eq!(value.to_decimal(), "0.258819045102521");
 
 - `calc-core`: the Rust engine. `parser.rs` turns text into an expression, `value.rs` holds exact and decimal arithmetic, `wasm.rs` is the JavaScript API, and each mode has its own file
 - `web`: the website, in SvelteKit. `src/lib` has the calculator and shared parts, `src/routes` has one folder per page
-- `web/src-tauri`: the desktop app, a Tauri window around the same site
+- `web/src-tauri`: the desktop and Android apps, a Tauri window around the same site. `gen/android` is the Android Studio project
 - `.github/workflows`: publishing
 - `plan.md` and `architecture_review.md`: roadmap and design decisions
 

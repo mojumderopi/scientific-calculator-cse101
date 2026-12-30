@@ -11,7 +11,9 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
+		"tauri": "tauri",
 		"app": "tauri build",
+		"android": "tauri android build --apk --target aarch64 armv7 x86_64",
 		"check": "svelte-kit sync && svelte-check --fail-on-warnings && tsc -p src/service-worker --noEmit",
 		"test": "vitest run"
 	},

@@ -1,0 +1,4 @@
+<!-- the page colours in web/src/app.css, seen behind the status bar -->
+<resources>
+    <color name="pad">#EFF4E4</color>
+</resources>
